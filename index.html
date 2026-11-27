@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18132f">
+  <title>Lendül – iPhone próba</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <div class="brand"><span class="mark" aria-hidden="true">L</span><strong>Lendül</strong></div>
+      <button type="button" class="header-button" data-view="alerts" id="alerts">Értesítések</button>
+    </header>
+    <main id="screen"></main>
+    <div id="footer" hidden></div>
+    <nav aria-label="Főmenü" id="tabs">
+      <button type="button" data-view="search">Keresés</button>
+      <button type="button" data-view="saved">Mentett</button>
+      <button type="button" data-view="requests">Kérések</button>
+      <button type="button" data-view="profile">Profil</button>
+    </nav>
+  </div>
+</body>
+</html>
