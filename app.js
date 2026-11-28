@@ -93,10 +93,10 @@ function search() {
           <button type="submit">Kategória hozzáadása</button>
         </form></div>` : ''}
     </section><h2>Talált edzők · ${results.length}</h2>
-    ${results.map(trainerCard).join('') || '<p>A kiválasztott szűrőkhöz nincs mintaedző.</p>'}`;
+    ${results.map((trainer) => trainerCard(trainer)).join('') || '<p>A kiválasztott szűrőkhöz nincs mintaedző.</p>'}`;
 }
 
-function trainerCard(trainer) {
+function trainerCard(trainer, showProfile = true) {
   const saved = (data.saved[data.profile] ?? []).includes(trainer.id);
   const details = detailsFor(trainer);
   return `<article class="card"><div class="row"><img class="portrait" src="./${trainer.photo}" alt="">
@@ -104,17 +104,17 @@ function trainerCard(trainer) {
     <p class="muted">${html(details.headline)}</p><div class="row">
       <span class="pill verified">Mintaedző</span>
       ${details.primary ? `<span class="pill">${html(details.primary)}</span>` : ''}</div></div></div>
-    <div class="row actions">${button('Profil megnyitása', 'trainer', trainer.id, 'primary')}
+    <div class="row actions">${showProfile ? button('Profil megnyitása', 'trainer', trainer.id, 'primary') : ''}
     ${!isTrainer() ? button(saved ? '♥ Mentve' : '♡ Mentés', 'save', trainer.id) : ''}</div></article>`;
 }
 
 function trainerProfile(trainer) {
   const details = detailsFor(trainer);
   return `<section class="hero"><span class="eyebrow">SZEMÉLYI EDZŐ</span><h1>${trainer.name}</h1><p>${html(details.headline)}</p></section>
+    ${trainerCard(trainer, false)}
     <section class="card stack"><h2>Bemutatkozás</h2><p>${html(details.bio)}</p>
       <div class="row">${details.tags.map((tag) => `<span class="pill ${tag === details.primary ? '' : 'neutral'}">${html(tag)}</span>`).join('')}</div>
-    </section>`
-    + `
+    </section>
     ${isTrainer() ? '<p>Időpontot a Profil fülön kiválasztott ügyfélfiókból kérhetsz.</p>' : `
       <form id="request-form" class="card stack" data-submit="new" data-id="${trainer.id}">
         <h2>Időpontkérés</h2>
@@ -295,7 +295,7 @@ function render() {
   else if (view === 'review' && request) main.innerHTML = reviewScreen(request);
   else if (view === 'alerts') main.innerHTML = alerts();
   else if (view === 'saved') main.innerHTML = '<h1>Mentett edzők</h1>' + (trainers.filter(
-    (trainer) => (data.saved[data.profile] ?? []).includes(trainer.id)).map(trainerCard).join('') || '<p>Még nem mentettél edzőt.</p>');
+    (trainer) => (data.saved[data.profile] ?? []).includes(trainer.id)).map((trainer) => trainerCard(trainer)).join('') || '<p>Még nem mentettél edzőt.</p>');
   else main.innerHTML = search();
 }
 
