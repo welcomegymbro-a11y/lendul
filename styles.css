@@ -28,7 +28,7 @@ header {
 .header-button, nav button { color: white; background: #31294b; border: 0; border-radius: 12px; }
 main { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 main > * + *, .stack > * + * { margin-top: 12px; }
-nav { background: var(--navy); display: flex; gap: 5px; padding: 8px 12px max(10px, env(safe-area-inset-bottom)); }
+nav { background: #3a315b; border-top: 1px solid #75699a; display: flex; gap: 5px; padding: 8px 12px max(10px, env(safe-area-inset-bottom)); }
 nav button { flex: 1; padding: 6px; font-size: .875rem; }
 nav button[aria-current="page"] { color: var(--lime); }
 #footer { background: white; border-top: 1px solid var(--line); padding: 10px 16px max(10px, env(safe-area-inset-bottom)); }
@@ -44,6 +44,10 @@ button, .button { min-height: 44px; border: 1px solid var(--line); background: w
 .full { width: 100%; text-align: left; }
 .hero { border-radius: 22px; background: var(--navy); padding: 20px; color: white; }
 .hero p { color: #ded7ef; margin-top: 8px; }
+.search-screen { color: white; background: radial-gradient(ellipse at 110% 0%, #493481 0%, transparent 42%), var(--navy); }
+.search-screen .hero { background: transparent; padding-inline: 8px; }
+.search-screen > p { color: #ded7ef; }
+.search-screen .card { color: var(--navy); }
 .eyebrow { color: var(--lime); font-size: .875rem; font-weight: 800; display: block; margin-bottom: 7px; }
 .panel, .card { padding: 13px; border: 1px solid var(--line); border-radius: 17px; background: white; }
 .panel { background: #282044; color: white; }
@@ -59,7 +63,13 @@ input, select, textarea { display: block; width: 100%; min-height: 46px; border:
 textarea { min-height: 76px; resize: vertical; }
 .pill, .badge { display: inline-block; padding: 4px 8px; border-radius: 20px; font-size: .8rem; background: #fff1bc; color: #5b4613; font-weight: 800; }
 .accepted { background: #d9f3df; color: #1c6231; }
-.completed { background: #dcebff; color: #214b86; }
+.completed, .verified { background: #dcebff; color: #214b86; }
+.neutral { background: #e8e3f6; color: #473a69; }
+.filters { background: #f4f2fa; color: var(--navy); border-radius: 16px; padding: 12px; }
+.filters label { color: var(--navy); }
+.tag { border-radius: 999px; font-size: .875rem; }
+.tag[aria-pressed="true"] { background: var(--lime); border-color: #a4be68; }
+.error { color: #9c1536; }
 .declined { background: #f9dce3; color: #8d1835; }
 .badge { background: #bd2344; color: white; margin-left: 4px; }
 .highlighted { outline: 2px solid #789b2f; outline-offset: -1px; }

@@ -9,17 +9,21 @@ const trainers = [
   { id: 't2', name: 'Teszt Edző 2', location: 'XIII. kerület', goal: 'Erőfejlesztés', price: '9 500 Ft', photo: 'edzo-2.jpg', gender: 'Nő' },
 ];
 const labels = { pending: 'Függőben', proposed: 'Másik időpont szükséges', accepted: 'Elfogadva', completed: 'Teljesítve', declined: 'Elutasítva' };
+const specialties = ['Fogyás', 'Izomépítés', 'Erőfejlesztés', 'Mobilitás', 'Kezdő', 'Haladó', 'Funkcionális edzés', 'Sportfelkészítés', 'Szülés utáni edzés', 'Rehabilitációs tréner', 'Gerinctréner', 'Korrektív tréner'];
 const storageKey = 'lendul-iphone-demo-v1';
-const initialData = () => ({ profile: 'c1', requests: [], alerts: [], messages: [], saved: {} });
+const initialData = () => ({ profile: 'c1', requests: [], alerts: [], messages: [], saved: {}, trainerProfiles: {}, reviews: {} });
 let data = initialData();
 try {
-  data = JSON.parse(localStorage.getItem(storageKey)) ?? data;
+  data = { ...data, ...JSON.parse(localStorage.getItem(storageKey)) };
 } catch {}
 let view = 'search';
 let selected = '';
 let focused = '';
 let requestView = 'requests';
 const filters = { location: '', mode: 'Személyes', gender: '' };
+let advanced = false;
+let searchTags = [];
+let profileDraft;
 const main = document.querySelector('#screen');
 const footer = document.querySelector('#footer');
 const id = () => crypto.randomUUID();
@@ -31,7 +35,17 @@ const sameConversation = (a, b) => a.client === b.client && a.trainer === b.trai
 const conversation = (request) => myRequests().find((item) => sameConversation(item, request) && ['accepted', 'completed'].includes(item.status));
 const html = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const button = (label, action, value, className = '') =>
-  `<button type="button" class="${className}" data-action="${action}" data-id="${value}">${html(label)}</button>`;
+  `<button type="button" class="${className}" data-action="${action}" data-id="${html(value)}">${html(label)}</button>`;
+const cleanTag = (value) => String(value ?? '').trim().replace(/\s+/g, ' ');
+const tagKey = (value) => cleanTag(value).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const detailsFor = (trainer) => data.trainerProfiles[trainer.id] ?? {
+  headline: `${trainer.goal} · Személyes és online`,
+  bio: 'Ez a fiktív edzői profil az időpontkérés kipróbálására szolgál.',
+  tags: [trainer.goal, trainer.id === 't1' ? 'Korrektív tréner' : 'Gerinctréner'],
+  primary: trainer.goal,
+};
+const tagButtons = (tags, checked, action) => tags.map((tag) =>
+  `<button type="button" class="tag" aria-pressed="${checked.includes(tag)}" data-action="${action}" data-id="${html(tag)}">${html(tag)}</button>`).join('');
 const badge = (count) => count ? `<span class="badge">${count}</span>` : '';
 const notice = (owner, title, request, chat = false) => data.alerts.unshift({ id: id(), owner, title, request: request.id, chat, read: false });
 const unread = () => data.alerts.filter((item) => item.owner === data.profile && !item.read);
@@ -55,8 +69,10 @@ function show(next, nextId = '') {
 }
 
 function search() {
+  const keys = new Set(searchTags.map(tagKey));
   const results = trainers.filter((trainer) => (filters.mode === 'Online' || !filters.location || filters.location === trainer.location)
-    && (!filters.gender || filters.gender === trainer.gender));
+    && (!filters.gender || filters.gender === trainer.gender)
+    && (!keys.size || detailsFor(trainer).tags.some((tag) => keys.has(tagKey(tag)))));
   return `<section class="hero"><span class="eyebrow">SZEMÉLYI EDZÉS · BUDAPEST</span><h1>Hol az edzőm?</h1>
     <p>Próbáld ki az edzőkeresést és az időpontkérést. A profilok kitaláltak, a próbád ebben a böngészőben marad.</p></section>
     <section class="panel stack"><div><label for="location">Helyszín</label>
@@ -69,22 +85,36 @@ function search() {
       </div></div>
       <div><label for="gender">Edző neme</label><select id="gender" data-filter="gender"><option value="">Mindegy</option>
         ${['Nő', 'Férfi'].map((gender) => `<option ${filters.gender === gender ? 'selected' : ''}>${gender}</option>`).join('')}</select></div>
+      <button type="button" class="primary full" data-action="advanced" aria-expanded="${advanced}">Speciális szűrők</button>
+      ${advanced ? `<div class="filters stack"><div class="row">
+        ${tagButtons([...specialties, ...searchTags.filter((tag) => !specialties.includes(tag))], searchTags, 'search-tag')}</div>
+        <form class="stack" data-submit="search-tag"><label for="search-tag">Saját kategória</label>
+          <input id="search-tag" name="tag" maxlength="50" placeholder="Pl. Futótechnika" required>
+          <button type="submit">Kategória hozzáadása</button>
+        </form></div>` : ''}
     </section><h2>Talált edzők · ${results.length}</h2>
     ${results.map(trainerCard).join('') || '<p>A kiválasztott szűrőkhöz nincs mintaedző.</p>'}`;
 }
 
 function trainerCard(trainer) {
   const saved = (data.saved[data.profile] ?? []).includes(trainer.id);
+  const details = detailsFor(trainer);
   return `<article class="card"><div class="row"><img class="portrait" src="./${trainer.photo}" alt="">
     <div><h2>${trainer.name}</h2><p class="muted">${trainer.location} · ${trainer.price} / alkalom</p>
-    <p class="muted">${trainer.goal} · Személyes és online</p></div></div>
+    <p class="muted">${html(details.headline)}</p><div class="row">
+      <span class="pill verified">Mintaedző</span>
+      ${details.primary ? `<span class="pill">${html(details.primary)}</span>` : ''}</div></div></div>
     <div class="row actions">${button('Profil megnyitása', 'trainer', trainer.id, 'primary')}
     ${!isTrainer() ? button(saved ? '♥ Mentve' : '♡ Mentés', 'save', trainer.id) : ''}</div></article>`;
 }
 
 function trainerProfile(trainer) {
-  return `<section class="hero"><span class="eyebrow">SZEMÉLYI EDZŐ</span><h1>${trainer.name}</h1><p>${trainer.location} · ${trainer.goal}</p></section>
-    ${trainerCard(trainer)}
+  const details = detailsFor(trainer);
+  return `<section class="hero"><span class="eyebrow">SZEMÉLYI EDZŐ</span><h1>${trainer.name}</h1><p>${html(details.headline)}</p></section>
+    <section class="card stack"><h2>Bemutatkozás</h2><p>${html(details.bio)}</p>
+      <div class="row">${details.tags.map((tag) => `<span class="pill ${tag === details.primary ? '' : 'neutral'}">${html(tag)}</span>`).join('')}</div>
+    </section>`
+    + `
     ${isTrainer() ? '<p>Időpontot a Profil fülön kiválasztott ügyfélfiókból kérhetsz.</p>' : `
       <form id="request-form" class="card stack" data-submit="new" data-id="${trainer.id}">
         <h2>Időpontkérés</h2>
@@ -105,6 +135,10 @@ function requestCard(request, chats) {
     actions = button('Új időpont javaslata', 'reschedule', request.id, 'primary');
   } else if (!trainer && request.status === 'accepted') {
     actions = button('Edzés teljesítve', 'completed', request.id, 'primary');
+  } else if (!trainer && request.status === 'completed') {
+    actions = data.reviews[request.id]
+      ? '<span class="pill">Értékelés ellenőrzés alatt</span>'
+      : button('Edzés értékelése', 'review', request.id, 'primary');
   }
   if (chat) actions += button('Üzenet írása', 'chat', chat.id);
   return `<article class="card ${focused === request.id ? 'highlighted' : ''}">
@@ -130,16 +164,22 @@ function requests(unreadChats) {
       '<p>A beszélgetés akkor nyílik meg, amikor az edző elfogad egy kérést.</p>'}`;
   }
   const groups = new Map();
-  for (const item of items.filter((item) => item.status === 'completed')) {
+  const closed = (item) => item.status === 'completed' || item.status === 'declined';
+  for (const item of items.filter(closed)) {
     const key = other(item).id;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(item);
   }
-  const ongoing = items.filter((item) => item.status !== 'completed').sort((a, b) => Number(b.id === focused) - Number(a.id === focused));
+  const ongoing = items.filter((item) => !closed(item)).sort((a, b) => Number(b.id === focused) - Number(a.id === focused));
   return `<h1>${isTrainer() ? 'Beérkezett kérések' : 'Kéréseim'}</h1>${selector}
     ${ongoing.map((item) => requestCard(item, partners)).join('')}
-    ${[...groups.values()].map((group) => `<details class="card" ${group.some((item) => item.id === focused) ? 'open' : ''}>
-      <summary>${other(group[0]).name} · ${group.length} teljesített edzés</summary>${group.map((item) => requestCard(item, partners)).join('')}</details>`).join('')}
+    ${[...groups.values()].map((group) => {
+      const completed = group.filter((item) => item.status === 'completed').length;
+      const declined = group.length - completed;
+      const summary = [completed && `${completed} teljesített edzés`, declined && `${declined} elutasított kérés`].filter(Boolean).join(' · ');
+      return `<details class="card" ${group.some((item) => item.id === focused) ? 'open' : ''}>
+        <summary>${other(group[0]).name} · ${summary}</summary>${group.map((item) => requestCard(item, partners)).join('')}</details>`;
+    }).join('')}
     ${!items.length ? '<p>Még nincs kérésed.</p>' : ''}`;
 }
 
@@ -158,11 +198,71 @@ function formScreen(request, mode) {
 
 function profile() {
   const completed = myRequests().filter((item) => item.status === 'completed').length;
+  const trainer = isTrainer();
   return `<section class="hero"><span class="eyebrow">${isTrainer() ? 'EDZŐI PROFIL' : 'ÜGYFÉLPROFIL'}</span><h1>${account(data.profile).name}</h1>
     <p>${completed} teljesített edzés${isTrainer() ? '' : ` · ${Math.floor(completed / 5) + 1}. szint`}</p></section>
+    ${trainer ? `<section class="card stack"><h2>${html(detailsFor(account(data.profile)).headline)}</h2>
+      ${button('Profil szerkesztése', 'edit-profile', data.profile, 'primary')}</section>` : ''}
     <section class="card stack"><h2>Tesztfiókok</h2><p>Válts ügyfél és edző között, hogy mindkét oldalt kipróbáld.</p>
     <div class="row">${[...clients, ...trainers].map(({ id, name }) => button(id === data.profile ? '✓ ' + name : name, 'profile', id, id === data.profile ? 'primary' : '')).join('')}</div>
     </section>`;
+}
+
+function editProfile() {
+  const { headline, bio, tags, primary } = profileDraft;
+  return `<div class="row between"><h1>Profil szerkesztése</h1><button type="button" data-view="profile">Mégse</button></div>
+    <form id="profile-editor" class="card stack" data-submit="profile">
+      <div><label for="headline">Profil címe</label><input id="headline" name="headline" value="${html(headline)}" required></div>
+      <div><label for="bio">Bemutatkozás és módszer</label><textarea id="bio" name="bio">${html(bio)}</textarea></div>
+      <div><h2>Kategóriák · ${tags.length}/3</h2><div class="row actions">
+        ${tagButtons([...specialties, ...tags.filter((tag) => !specialties.includes(tag))], tags, 'profile-tag')}</div></div>
+      <div><label for="profile-tag">Saját kategória</label>
+        <input id="profile-tag" name="tag" maxlength="50" placeholder="Pl. Futótechnika"></div>
+      ${button('Kategória hozzáadása', 'add-profile-tag', '')}
+      <p class="error" id="tag-error" role="alert" hidden></p>
+      ${tags.length ? `<div><h2>Elsődleges szakterület · opcionális</h2>
+        <div class="row actions">${tagButtons(tags, [primary], 'highlight-tag')}</div></div>` : ''}
+      <button type="submit" class="primary">Profil mentése</button>
+    </form>`;
+}
+
+function changeProfileTag(action, value) {
+  if (!isTrainer() || !profileDraft) return;
+  const form = document.querySelector('#profile-editor');
+  const values = new FormData(form);
+  profileDraft.headline = String(values.get('headline'));
+  profileDraft.bio = String(values.get('bio'));
+  const input = action === 'add-profile-tag' ? cleanTag(values.get('tag')) : value;
+  const tag = specialties.find((item) => tagKey(item) === tagKey(input)) ?? input;
+  if (action === 'highlight-tag') {
+    profileDraft.primary = profileDraft.primary === tag ? '' : tag;
+  } else if (action === 'profile-tag' && profileDraft.tags.includes(tag)) {
+    profileDraft.tags = profileDraft.tags.filter((item) => item !== tag);
+    if (profileDraft.primary === tag) profileDraft.primary = '';
+  } else {
+    const error = !tag || /[,\p{Cc}]/u.test(tag) || tag.length > 50 ? 'Adj meg legfeljebb 50 karaktert, vessző nélkül.'
+      : profileDraft.tags.some((item) => tagKey(item) === tagKey(tag)) ? 'Ez a kategória már ki van választva.'
+        : profileDraft.tags.length >= 3 ? 'Legfeljebb három kategóriát választhatsz.' : '';
+    if (error) {
+      const feedback = document.querySelector('#tag-error');
+      feedback.textContent = error;
+      feedback.hidden = false;
+      return;
+    }
+    profileDraft.tags.push(tag);
+  }
+  render();
+}
+
+function reviewScreen(request) {
+  return `<div class="row between"><h1>Edzés értékelése</h1><button type="button" data-view="requests">Vissza</button></div>
+    <form class="card stack" data-submit="review" data-id="${request.id}">
+      <p>Az értékelés jóváhagyásra vár. A demó az értékelést ebben a böngészőben tárolja.</p>
+      <div><label for="rating">Csillagok</label><select id="rating" name="rating">
+        ${[5, 4, 3, 2, 1].map((rating) => `<option value="${rating}">${rating}</option>`).join('')}</select></div>
+      <div><label for="review-body">Tapasztalatod</label><textarea id="review-body" name="body" required maxlength="2000"></textarea></div>
+      <button class="primary" type="submit">Értékelés beküldése</button>
+    </form>`;
 }
 
 function alerts() {
@@ -172,6 +272,7 @@ function alerts() {
 }
 
 function render() {
+  main.classList.toggle('search-screen', view === 'search');
   const pending = unread();
   const unreadChats = chatKeys(pending);
   const total = pending.filter((item) => !item.chat).length + unreadChats.size;
@@ -190,6 +291,8 @@ function render() {
   else if (view === 'trainer') main.innerHTML = trainerProfile(account(selected));
   else if (view === 'requests') main.innerHTML = requests(unreadChats);
   else if (view === 'profile') main.innerHTML = profile();
+  else if (view === 'edit-profile' && profileDraft) main.innerHTML = editProfile();
+  else if (view === 'review' && request) main.innerHTML = reviewScreen(request);
   else if (view === 'alerts') main.innerHTML = alerts();
   else if (view === 'saved') main.innerHTML = '<h1>Mentett edzők</h1>' + (trainers.filter(
     (trainer) => (data.saved[data.profile] ?? []).includes(trainer.id)).map(trainerCard).join('') || '<p>Még nem mentettél edzőt.</p>');
@@ -220,6 +323,20 @@ document.addEventListener('click', (event) => {
     requestView = 'requests';
     save();
     show('profile');
+  } else if (action === 'edit-profile' && isTrainer()) {
+    const details = detailsFor(account(data.profile));
+    profileDraft = { ...details, tags: [...details.tags] };
+    show('edit-profile');
+  } else if (['profile-tag', 'highlight-tag', 'add-profile-tag'].includes(action)) {
+    changeProfileTag(action, value);
+  } else if (action === 'advanced') {
+    advanced = !advanced;
+    render();
+  } else if (action === 'search-tag') {
+    searchTags = searchTags.includes(value) ? searchTags.filter((tag) => tag !== value) : [...searchTags, value];
+    render();
+  } else if (action === 'review' && !isTrainer() && request?.status === 'completed' && !data.reviews[request.id]) {
+    show('review', value);
   } else if (action === 'mode') {
     filters.mode = value;
     render();
@@ -273,7 +390,30 @@ document.addEventListener('submit', (event) => {
   const entry = String(values.get('entry') ?? '').trim();
   const target = form.dataset.id;
   const request = myRequests().find((item) => item.id === target);
-  if (form.dataset.submit === 'new' && !isTrainer()) {
+  if (form.dataset.submit === 'search-tag') {
+    const input = cleanTag(values.get('tag'));
+    const key = tagKey(input);
+    if (!input || /[,\p{Cc}]/u.test(input) || input.length > 50) return;
+    if (!searchTags.some((tag) => tagKey(tag) === key)) {
+      searchTags.push(specialties.find((tag) => tagKey(tag) === key) ?? input);
+    }
+    render();
+  } else if (form.dataset.submit === 'profile' && isTrainer() && profileDraft) {
+    const headline = String(values.get('headline') ?? '').trim();
+    if (!headline) return;
+    data.trainerProfiles[data.profile] = { ...profileDraft, headline, bio: String(values.get('bio') ?? '').trim() };
+    profileDraft = undefined;
+    save();
+    show('profile');
+  } else if (form.dataset.submit === 'review' && !isTrainer() && request?.status === 'completed' && !data.reviews[request.id]) {
+    const body = String(values.get('body') ?? '').trim();
+    const rating = Number(values.get('rating'));
+    if (!body || ![1, 2, 3, 4, 5].includes(rating)) return;
+    data.reviews[request.id] = { body, rating, status: 'pending' };
+    focused = request.id;
+    save();
+    show('requests');
+  } else if (form.dataset.submit === 'new' && !isTrainer()) {
     const time = String(values.get('time')).trim();
     const goal = String(values.get('goal')).trim();
     if (!time || !goal) return;
